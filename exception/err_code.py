@@ -10,6 +10,8 @@ class ErrorCode(Enum):
     ERR_OS = (auto(), "Error sistem saat membuka file: {err}")
     ERR_VALUE = (auto(), "Data {field} tidak valid untuk JSON: {err}")
     FILE_NOT_FOUND = (auto(), "File {field} tidak di temukan.")
+    NOT_FOUND = (auto(), "{field} tidak di temukan.")
+
     UNICODE_ERR = (
         auto(),
         "Codec '{codec}' tidak dapat mendekode byte {byte} pada posisi {position}: {reason}",
