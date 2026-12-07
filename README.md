@@ -1,26 +1,25 @@
 # Kontak App
 
-Aplikasi pengelolaan kontak sederhana berbasis Python. Proyek ini mendemonstrasikan pemodelan data, validasi input, penanganan error khusus, dan penyimpanan persisten menggunakan format JSON Lines (JSONL).
+Aplikasi pengelolaan kontak sederhana berbasis Python. Proyek ini menyediakan model kontak tervalidasi dan penyimpanan lokal dalam format JSON Lines (JSONL).
 
 ## Fitur
 
-- Membuat objek kontak dengan ID otomatis berformat `KNTK-0001`.
-- Memvalidasi nama dan nomor telepon sebelum kontak disimpan.
-- Memeriksa nomor telepon Indonesia menggunakan pustaka `phonenumbers`.
-- Mencegah penyimpanan nama kontak duplikat (pencocokan tanpa membedakan huruf besar/kecil).
-- Menyimpan kontak sebagai satu objek JSON per baris di `data/kontak.jsonl`.
+- Membuat kontak dengan ID otomatis berformat `KNTK-0001`.
+- Memvalidasi nama dan nomor telepon Indonesia menggunakan `phonenumbers`.
+- Mencegah nama kontak duplikat tanpa membedakan huruf besar/kecil.
+- Menambahkan kontak ke penyimpanan JSONL.
 - Mencari kontak berdasarkan ID atau sebagian nama.
-- Menggunakan exception khusus dan kode error untuk melaporkan kegagalan validasi maupun penyimpanan.
+- Menampilkan seluruh kontak.
+- Menghapus kontak berdasarkan ID.
+- Menggunakan exception khusus untuk validasi, data yang tidak ditemukan, dan kegagalan penyimpanan.
 
 ## Teknologi
 
-- Python 3.10 atau lebih baru
+- Python 3.10+
 - [`phonenumbers`](https://pypi.org/project/phonenumbers/)
-- JSON Lines (JSONL) untuk penyimpanan lokal
+- JSON Lines (JSONL)
 
-## Memulai
-
-Pastikan Python 3.10+ dan `pip` sudah terpasang. Dari direktori utama proyek, buat virtual environment dan pasang dependensi:
+## Instalasi
 
 ```bash
 python -m venv .venv
@@ -36,81 +35,46 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 ```
 
-Pasang pustaka yang diperlukan:
+Pasang dependensi:
 
 ```bash
 python -m pip install phonenumbers
 ```
 
-Jalankan contoh program:
+## Penyimpanan data
+
+Secara default, data disimpan di `data/kontak.jsonl`, satu kontak per baris. Folder dan file dibuat otomatis bila belum tersedia. Anda dapat memberikan path lain melalui `KontakStorage(file_path=...)`.
+
+## Menjalankan
 
 ```bash
 python main.py
 ```
 
-`main.py` berisi contoh penyimpanan satu kontak bernama `Jhon Lodong`. Karena nama tersebut sudah ada dalam data contoh, menjalankan program pada kondisi awal akan menampilkan pesan kontak duplikat. Perilaku ini menunjukkan validasi duplikasi yang diterapkan oleh penyimpanan.
+**Perhatian:** `main.py` saat ini berisi contoh yang menghapus kontak dengan ID tetap (`KNTK-0003`) sebelum menampilkan daftar. Data contoh yang disertakan tidak memiliki ID tersebut, sehingga program dapat menghasilkan error kontak tidak ditemukan. Periksa atau ubah ID di `main.py` sebelum menjalankannya agar sesuai dengan data lokal Anda.
 
-## Menggunakan sebagai modul
+## Panduan penggunaan
 
-Kelas model dan penyimpanan dapat digunakan dari kode Python lain:
-
-```python
-from exception import ValidationError
-from models import Kontak
-from storage import KontakStorage
-
-storage = KontakStorage()
-kontak = Kontak(
-    nama="Budi Santoso",
-    nomor_telepon="+6281234567890",
-    email="budi@example.com",
-)
-
-try:
-    storage.tambah(kontak)
-except ValidationError as error:
-    print(f"Kontak tidak dapat disimpan: {error}")
-else:
-    hasil = storage.cari_kontak("Budi")
-    if hasil:
-        print(hasil.to_dict())
-```
-
-Penyimpanan secara default menggunakan `data/kontak.jsonl`. Path lain dapat diberikan saat membuat storage:
-
-```python
-storage = KontakStorage(file_path="data/kontak-dev.jsonl")
-```
+Untuk contoh lengkap menambah, mencari, menampilkan, dan menghapus kontak, lihat **[Panduan penggunaan](docs/README.md)**.
 
 ## Struktur proyek
 
 ```text
 kontak_app/
 ├── data/
-│   └── kontak.jsonl          # Data kontak dalam format JSONL
-├── exception/
-│   ├── err_code.py           # Kode error dan template pesan
-│   └── exceptions.py         # Exception khusus aplikasi
-├── helper/
-│   └── helpers.py            # Validasi nomor telepon
-├── models/
-│   └── kontak.py             # Model Kontak dan konversi dictionary
-├── storage/
-│   └── kontak_storage.py     # Penyimpanan dan pencarian JSONL
-└── main.py                   # Contoh penggunaan
+│   └── kontak.jsonl
+├── docs/
+│   └── README.md             # Panduan penggunaan API
+├── exception/                # Exception khusus dan kode error
+├── helper/                   # Validasi nomor telepon
+├── models/                   # Model Kontak
+├── storage/                  # Operasi penyimpanan JSONL
+├── main.py                   # Contoh penggunaan
+└── README.md
 ```
 
-## Format data
+## Batasan saat ini
 
-Setiap baris dalam `data/kontak.jsonl` menyimpan satu kontak:
-
-```json
-{"id_kontak":"KNTK-0001","nama":"Jhon Doe","nomor_telepon":"081234567891","email":""}
-```
-
-## Catatan
-
-- Program saat ini menyediakan model, penyimpanan, dan contoh penggunaan; `main.py` bukan antarmuka CLI interaktif.
-- Operasi yang tersedia pada storage adalah menambah dan mencari kontak. Fitur mengubah atau menghapus kontak belum tersedia.
-- Nomor telepon diperiksa menggunakan aturan pustaka `phonenumbers` dengan wilayah default Indonesia (`ID`).
-- Email disimpan sebagai teks; format alamat email belum divalidasi.
+- Aplikasi berupa modul Python; belum tersedia antarmuka CLI interaktif atau UI.
+- Email disimpan sebagai teks dan formatnya belum divalidasi.
+- Belum tersedia fitur untuk memperbarui kontak.
