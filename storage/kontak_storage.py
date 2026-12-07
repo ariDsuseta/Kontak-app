@@ -7,6 +7,7 @@ from exception import (
     ErrOs,
     ErrPermision,
     ErrValue,
+    NotFoundErr,
     ValidationError,
 )
 from models import Kontak
@@ -53,7 +54,7 @@ class KontakStorage:
                     codec=e.encoding, byte=byte_code, position=e.start, reason=e.reason
                 ),
                 code=err.code,
-            )
+            ) from e
 
     # method pembantu
     def _validasi_by_nama(self, nama: str) -> bool:
@@ -80,7 +81,7 @@ class KontakStorage:
                     codec=e.encoding, byte=byte_code, position=e.start, reason=e.reason
                 ),
                 code=err.code,
-            )
+            ) from e
 
     def _sinkronkan_counter(self) -> None:
         if not self.file_path.exists():
@@ -106,7 +107,7 @@ class KontakStorage:
                     codec=e.encoding, byte=byte_code, position=e.start, reason=e.reason
                 ),
                 code=err.code,
-            )
+            ) from e
 
     def tambah(self, kontak: Kontak) -> None:
         """Mengonversi objek kontak ke format JSON dan menambahkannya ke baris baru dalam file penyimpanan."""
@@ -136,14 +137,82 @@ class KontakStorage:
             err = ErrorCode.ERR_OS
             raise ErrOs(msg=err.format_msg(err=e), code=err.code) from e
 
+    def ambil_semua(self) -> list[Kontak]:
+        """Membaca semua baris JSONL menjadi list objek kontak"""
+        if not self.file_path.exists():
+            return []
 
-# except FileNotFoundError:
-#     print(f"[ERR_FILE_NOT_FOUND] File {self.file_path} tidak di temukan")
-# except PermissionError:
-#     print(f"[ERR_PERMISSION] Pastiakn {self.file_path} sedang tidak di buka")
-# except IsADirectoryError:
-#     print(f"[ERR_DIRECTORY] '{self.file_path}' adalah sebuah folder bukan file")
-# except UnicodeError:
-#     print("[ERR_UNICODE] Format karakter file tidak terbaca (bukan UTF-8).")
-# except OSError as e:
-#     print(f"[ERR_OS] Error sistem saat membuka file: {e}")
+        daftar_kontak = []
+        try:
+            with open(self.file_path, "r", encoding="utf-8") as file:
+                for baris in file:
+                    if baris.strip():
+                        data = json.loads(baris)
+                        daftar_kontak.append(Kontak.from_dict(data))
+            return daftar_kontak
+        except UnicodeDecodeError as e:
+            byte_code = hex(e.object[e.start])
+            err = ErrorCode.UNICODE_ERR
+            raise ErrCodec(
+                msg=err.format_msg(
+                    codec=e.encoding, byte=byte_code, position=e.start, reason=e.reason
+                ),
+                code=err.code,
+            ) from e
+
+    def hapus_kontak_by_id(self, id_kontak: str) -> None:
+        """Menghapus kontak berdasarkan ID Kontak"""
+
+        if not self.file_path.exists():
+            err = ErrorCode.FILE_NOT_FOUND
+            raise NotFoundErr(msg=err.format_msg(field="Kontak"), code=err.code)
+
+        # path file sementara
+        temp_path = self.file_path.with_suffix(".jsonl.tmp")
+        ditemukan = False
+
+        try:
+            with (
+                open(self.file_path, "r", encoding="utf-8") as file_asli,
+                open(temp_path, "w", encoding="utf-8") as file_sementara,
+            ):
+                for baris in file_asli:
+                    if not baris.strip():
+                        continue
+
+                    data_json = json.loads(baris)
+                    # Jika ID cocok, tandai ditemukan dan LEWATI (jangan ditulis ke file sementara)
+                    if data_json.get("id_kontak") == id_kontak.strip():
+                        ditemukan = True
+                        continue
+
+                    # Jika ID tidak cocok, salin baris asli ke file sementara
+                    file_sementara.write(baris)
+                if not ditemukan:
+                    temp_path.unlink(missing_ok=True)
+                    err = ErrorCode.NOT_FOUND
+                    raise NotFoundErr(
+                        msg=err.format_msg(field=f"ID {id_kontak}"), code=err.code
+                    )
+                # jika di temukan timpa file asli dengan file sementara secara atomik
+                temp_path.replace(self.file_path)
+        except UnicodeDecodeError as e:
+            temp_path.unlink(missing_ok=True)
+            byte_code = hex(e.object[e.start])
+            err = ErrorCode.UNICODE_ERR
+            raise ErrCodec(
+                msg=err.format_msg(
+                    codec=e.encoding, byte=byte_code, position=e.start, reason=e.reason
+                ),
+                code=err.code,
+            ) from e
+        except PermissionError:
+            temp_path.unlink(missing_ok=True)
+            err = ErrorCode.ERR_PERMISION
+            raise ErrPermision(
+                msg=err.format_msg(file_path=self.file_path), code=err.code
+            )
+        except OSError as e:
+            temp_path.unlink(missing_ok=True)
+            err = ErrorCode.ERR_OS
+            raise ErrPermision(msg=err.format_msg(err=e), code=err.code)
