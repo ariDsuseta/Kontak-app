@@ -1,4 +1,6 @@
 import json
+import os
+from collections.abc import Callable
 from pathlib import Path
 
 from exception import (
@@ -27,6 +29,10 @@ class KontakStorage:
         """Mencari data kontak berdasarkan ID atau Nama di dalam file JSONL dan mengembalikannya sebagai objek Kontak."""
         if not self.file_path.exists():
             return None
+        # jika file ukuran nya 0 byte
+        if os.path.getsize(self.file_path) == 0:
+            err = ErrorCode.IS_FILE_NOT_FOUND
+            raise NotFoundErr(msg=err.format_msg(field="Kontak"), code=err.code)
 
         kata_kunci_bersih = kata_kunci.strip().lower()
 
@@ -160,8 +166,10 @@ class KontakStorage:
                 code=err.code,
             ) from e
 
-    def hapus_kontak_by_id(self, id_kontak: str) -> None:
-        """Menghapus kontak berdasarkan ID Kontak"""
+    def _tulis_ulang_stream(
+        self, id_kontak: str, pengolah_baris: Callable[[dict], str | None]
+    ) -> None:
+        """Method internal untuk memodifikasi atau menghapus baris secara aman via file sementara."""
 
         if not self.file_path.exists():
             err = ErrorCode.FILE_NOT_FOUND
@@ -184,10 +192,16 @@ class KontakStorage:
                     # Jika ID cocok, tandai ditemukan dan LEWATI (jangan ditulis ke file sementara)
                     if data_json.get("id_kontak") == id_kontak.strip():
                         ditemukan = True
-                        continue
+                        hasil_baris = pengolah_baris(data_json)
+                        # Jika hasil_baris bukan None (mode update), tulis baris baru.
+                        # Jika None (mode hapus), otomatis dilewati.
+                        if hasil_baris is not None:
+                            file_sementara.write(hasil_baris)
 
-                    # Jika ID tidak cocok, salin baris asli ke file sementara
-                    file_sementara.write(baris)
+                    else:
+                        # Jika ID tidak cocok, salin baris asli ke file sementara
+                        file_sementara.write(baris)
+
                 if not ditemukan:
                     temp_path.unlink(missing_ok=True)
                     err = ErrorCode.NOT_FOUND
@@ -216,3 +230,46 @@ class KontakStorage:
             temp_path.unlink(missing_ok=True)
             err = ErrorCode.ERR_OS
             raise ErrPermision(msg=err.format_msg(err=e), code=err.code)
+
+    def _is_nama_terpakai(self, nama: str, id_kecuali: str) -> bool:
+        nama_target = nama.strip().lower()
+
+        with open(self.file_path, "r", encoding="utf-8") as file:
+            for baris in file:
+                if not baris.strip():
+                    continue
+
+                data_json = json.loads(baris)
+
+                if (
+                    data_json.get("id_kontak") != id_kecuali
+                    and str(data_json.get("nama", "")).strip().lower() == nama_target
+                ):
+                    return True
+            return False
+
+    def hapus_kontak(self, id_kontak: str) -> None:
+        """Mengahpus data kontak berdasrkan ID"""
+        self._tulis_ulang_stream(id_kontak, pengolah_baris=lambda _: None)
+
+    def update_kontak(self, kontak_baru: Kontak) -> None:
+        """Memperbarui data kontak berdasarkan ID."""
+        cek_nama = self._is_nama_terpakai(
+            nama=kontak_baru.nama, id_kecuali=kontak_baru.id_kontak
+        )
+
+        if cek_nama:
+            err = ErrorCode.DUPLICATE_DATA
+            raise ValidationError(
+                msg=err.format_msg(field=kontak_baru.nama), code=err.code
+            )
+
+        try:
+            baris_baru = json.dumps(kontak_baru.to_dict(), ensure_ascii=False) + "\n"
+        except (TypeError, ValueError) as e:
+            err = ErrorCode.ERR_VALUE
+            raise ErrValue(msg=err.format_msg(field="Kontak", err=e), code=err.code)
+
+        self._tulis_ulang_stream(
+            id_kontak=kontak_baru.id_kontak, pengolah_baris=lambda _: baris_baru
+        )

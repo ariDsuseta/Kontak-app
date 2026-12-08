@@ -9,8 +9,10 @@ class ErrorCode(Enum):
     ERR_PERMISION = (auto(), "Pastikan {file_path} sedang tidak di buka")
     ERR_OS = (auto(), "Error sistem saat membuka file: {err}")
     ERR_VALUE = (auto(), "Data {field} tidak valid untuk JSON: {err}")
+    ERR_VALUE_CLS = (auto(), "Data {field} tidak valid untuk object CLASS")
     FILE_NOT_FOUND = (auto(), "File {field} tidak di temukan.")
     NOT_FOUND = (auto(), "{field} tidak di temukan.")
+    IS_FILE_NOT_FOUND = (auto(), "File {field} Masih kosong.")
 
     UNICODE_ERR = (
         auto(),
